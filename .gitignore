@@ -6,3 +6,6 @@ dist/
 !.env.example
 test_snapshots/
 .stellar/
+
+.vercel
+.env*
