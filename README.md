@@ -16,6 +16,17 @@ Small-business owners in Nigeria and across Africa often run several businesses 
 | Roles: business **Manager** (one business) and **Accountant** (read-only, all) | `set_member`, `remove_member`, `can_view` |
 | Events for indexers: `deposit`, `move`, `payout`, `stream` | — |
 
+## Live
+
+- **dApp (simulator):** https://onetreasury-stellar.vercel.app
+- **Contract on Stellar testnet:** [`CCA3NGMEWEFE6ZIR3KUCEBAKVNUKRBICFATP7F3DE2CT3JACIIMYNUEK`](https://stellar.expert/explorer/testnet/contract/CCA3NGMEWEFE6ZIR3KUCEBAKVNUKRBICFATP7F3DE2CT3JACIIMYNUEK) — asset: native XLM SAC (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`)
+
+Try a read-only call:
+
+```bash
+stellar contract invoke --id CCA3NGMEWEFE6ZIR3KUCEBAKVNUKRBICFATP7F3DE2CT3JACIIMYNUEK --network testnet --source <any-funded-testnet-key> -- total
+```
+
 ## Repository layout
 
 ```
