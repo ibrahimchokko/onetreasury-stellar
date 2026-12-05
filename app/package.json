@@ -7,16 +7,25 @@
     "dev": "vite",
     "build": "tsc -p . && vite build",
     "test": "vitest run",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "test:testnet": "TESTNET=1 vitest run tests/testnet.test.ts",
+    "bindings": "stellar contract bindings typescript --wasm ../target/wasm32v1-none/release/onetreasury.wasm --output-dir .bindings --overwrite && cp .bindings/src/index.ts src/contract/index.ts"
   },
   "dependencies": {
+    "@stellar/freighter-api": "^6.0.1",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "buffer": "^6.0.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.0.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
