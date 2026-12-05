@@ -43,35 +43,47 @@ export function parseEvent(e: Raw): Activity | null {
   }
 }
 
+/** The RPC scans at most this many ledgers per request. */
+const WINDOW = 10_000;
+
 /** Fetch the contract's events still kept by the RPC (about 7 days on testnet).
- *  The RPC scans a limited ledger window per request, so empty pages are normal:
- *  keep following the cursor until it stops moving. */
+ *  The retention range is split into windows fetched in parallel; a window that
+ *  fills a page follows its cursor. */
 export async function fetchActivity(contractId: string): Promise<Activity[]> {
   const server = new rpc.Server(NETWORK.rpcUrl);
-  const latest = await server.getLatestLedger();
+  const latest: any = await server.getLatestLedger();
   const filters = [{ type: "contract" as const, contractIds: [contractId] }];
-  let startLedger = Math.max(1, latest.sequence - 120_000);
-  const out: Activity[] = [];
-  let cursor: string | undefined;
-  for (let page = 0; page < 40; page++) {
-    let res: rpc.Api.GetEventsResponse;
-    try {
-      res = await server.getEvents(cursor ? { cursor, filters, limit: 200 } : { startLedger, filters, limit: 200 });
-    } catch (err) {
-      // Retention window moved under us: restart from the oldest ledger the server names.
-      const m = (err as Error).message.match(/(\d{5,})/);
-      if (cursor || !m || page > 0) throw err;
-      startLedger = +m[1] + 1;
-      continue;
-    }
-    for (const ev of res.events) {
-      const topic = ev.topic.map((x: xdr.ScVal) => scValToNative(x));
-      const a = parseEvent({ id: ev.id, topic, value: scValToNative(ev.value), ledger: ev.ledger,
-        at: Math.floor(new Date(ev.ledgerClosedAt).getTime() / 1000), tx: ev.txHash });
-      if (a) out.push(a);
-    }
-    if (!res.cursor || res.cursor === cursor) break;
-    cursor = res.cursor;
+  let oldest = Math.max(1, latest.sequence - 120_000);
+  // Ask once for the true retention floor so no window starts before it.
+  try {
+    const probe: any = await server.getEvents({ startLedger: oldest, endLedger: oldest + 1, filters, limit: 1 } as any);
+    if (probe.oldestLedger) oldest = Math.max(oldest, Number(probe.oldestLedger));
+  } catch (err) {
+    const m = (err as Error).message.match(/(\d{5,})\s*-\s*\d+/);
+    if (m) oldest = +m[1] + 1; else throw err;
   }
-  return out.reverse();
+  const starts: number[] = [];
+  for (let s = oldest; s <= latest.sequence; s += WINDOW) starts.push(s);
+
+  const windows = await Promise.all(starts.map(async start => {
+    const end = Math.min(start + WINDOW, latest.sequence + 1);
+    const evs: rpc.Api.EventResponse[] = [];
+    let res = await server.getEvents({ startLedger: start, endLedger: end, filters, limit: 200 } as any);
+    evs.push(...res.events);
+    while (res.events.length === 200) {
+      res = await server.getEvents({ cursor: res.cursor, filters, limit: 200 } as any);
+      evs.push(...res.events.filter(e => e.ledger < end));
+      if (res.events.some(e => e.ledger >= end)) break;
+    }
+    return evs;
+  }));
+
+  const out: Activity[] = [];
+  for (const ev of windows.flat()) {
+    const topic = ev.topic.map((x: xdr.ScVal) => scValToNative(x));
+    const a = parseEvent({ id: ev.id, topic, value: scValToNative(ev.value), ledger: ev.ledger,
+      at: Math.floor(new Date(ev.ledgerClosedAt).getTime() / 1000), tx: ev.txHash });
+    if (a) out.push(a);
+  }
+  return out.sort((x, y) => y.ledger - x.ledger || (y.id > x.id ? 1 : -1));
 }

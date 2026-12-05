@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "../state";
 import { Addr, BizIcon, Card, Field, Loading, OwnerOnly, Page } from "../components/ui";
 import { duration, isAddress, toStroops, xlm } from "../lib/format";
+import { networkNow } from "../lib/chain";
 
 const DURATIONS: [string, number][] = [["1 hour", 3600], ["1 day", 86400], ["1 week", 604800], ["30 days", 2592000]];
 
@@ -14,8 +15,8 @@ export default function Streams() {
   const [total, setTotal] = useState("");
   const [dur, setDur] = useState(86400);
   const [err, setErr] = useState("");
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
-  useEffect(() => { const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000); return () => clearInterval(t); }, []);
+  const [now, setNow] = useState(() => Math.floor(networkNow()));
+  useEffect(() => { const t = setInterval(() => setNow(Math.floor(networkNow())), 1000); return () => clearInterval(t); }, []);
   if (!snap) return <Loading />;
 
   // Live estimate between refreshes: vested = rate * (min(now,end) - start)

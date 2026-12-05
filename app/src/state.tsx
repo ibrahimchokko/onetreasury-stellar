@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getContractId, setContractId as persistId } from "./config";
-import { loadSnapshot, membership, invoke, type Snapshot, type Membership } from "./lib/chain";
+import { loadSnapshot, membership, invoke, clockSkew, type Snapshot, type Membership } from "./lib/chain";
 import { fetchActivity, type Activity } from "./lib/events";
 import { connect, currentAddress, freighterSigner, type Signer } from "./lib/wallet";
 import { friendlyError } from "./lib/errors";
@@ -32,6 +32,8 @@ interface State {
   run: <T>(label: string, fn: () => Promise<T>) => Promise<T | undefined>;
   toast: (text: string, bad?: boolean) => void;
   toasts: Toast[];
+  /** Seconds the network clock is ahead of this device. */
+  skew: number;
 }
 
 const Ctx = createContext<State | null>(null);
@@ -53,6 +55,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
+  const [skew, setSkew] = useState(0);
+  useEffect(() => { clockSkew().then(setSkew); }, []);
 
   const toast = useCallback((text: string, bad = false) => {
     const id = ++seq.current;
@@ -113,7 +117,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try { setAddress(await connect()); toast("Wallet connected"); } catch (e) { toast(friendlyError(e), true); }
     },
     disconnect: () => { setAddress(null); toast("Wallet disconnected in this tab"); },
-    member, role, isOwner, signer, busy, send, run, toast, toasts,
+    member, role, isOwner, signer, busy, send, run, toast, toasts, skew,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

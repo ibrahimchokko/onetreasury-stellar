@@ -11,7 +11,7 @@ const NAV: [string, string][] = [
 ];
 
 export default function Layout() {
-  const { address, role, connectWallet, disconnect, toasts } = useApp();
+  const { address, role, connectWallet, disconnect, toasts, skew } = useApp();
   const [theme, setTheme] = useState(() => localStorage.getItem("ot.theme") ?? "system");
   useEffect(() => {
     if (theme === "system") document.documentElement.removeAttribute("data-theme");
@@ -43,6 +43,11 @@ export default function Layout() {
           <NavLink key={to} to={to} end={to === "/"} onClick={() => setOpen(false)}>{label}</NavLink>
         ))}
       </nav>
+      {Math.abs(skew) > 120 && (
+        <div className="note bad clock" role="alert">
+          Your device clock is {Math.round(Math.abs(skew) / 3600) >= 1 ? `${Math.round(Math.abs(skew) / 3600)} hours` : `${Math.round(Math.abs(skew) / 60)} minutes`} {skew > 0 ? "behind" : "ahead of"} the network. The app adjusts for it, but fixing your clock or time zone avoids surprises in your wallet.
+        </div>
+      )}
       <main><Outlet /></main>
       <footer>
         <span>Open source · MIT · Rust + Soroban + TypeScript</span>

@@ -3,6 +3,7 @@ import { useApp } from "../state";
 import type { Activity } from "../lib/events";
 import { ago, xlm } from "../lib/format";
 import { NETWORK } from "../config";
+import { networkNow } from "../lib/chain";
 import { Addr, Loading } from "./ui";
 
 const LABEL: Record<Activity["kind"], [string, string, string]> = {
@@ -35,7 +36,7 @@ export default function ActivityList({ items, business, limit }: { items?: Activ
             <b>{label} · {a.businesses[0] !== undefined && a.kind !== "move" ? <Link to={`/businesses/${a.businesses[0]}`}>{what}</Link> : what}</b>
             <span className={`amt ${signed < 0n ? "dr" : a.kind === "deposit" ? "cr" : ""}`}>{signed < 0n ? "−" : a.kind === "deposit" ? "+" : ""}{xlm(signed < 0n ? -signed : signed)}</span>
             <span className="meta">{a.counterparty ? <>{a.kind === "deposit" ? "from " : "to "}<Addr a={a.counterparty} /></> : a.kind === "cancel" ? "refund to business" : ""}</span>
-            <a className="when" href={`${NETWORK.explorer}/tx/${a.tx}`} target="_blank" rel="noreferrer">{ago(a.at)}</a>
+            <a className="when" href={`${NETWORK.explorer}/tx/${a.tx}`} target="_blank" rel="noreferrer">{ago(a.at, networkNow())}</a>
           </li>
         );
       })}
