@@ -1,0 +1,8 @@
+target/
+node_modules/
+dist/
+.vercel
+.env*
+!.env.example
+test_snapshots/
+.stellar/
