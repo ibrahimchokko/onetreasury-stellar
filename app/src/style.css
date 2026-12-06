@@ -97,3 +97,4 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-
 .toast{background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:99px;font-weight:600;animation:up .25s}.toast.bad{background:var(--out);color:#fff;border-radius:18px}
 @keyframes up{from{transform:translateY(12px);opacity:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.clock{margin:-8px 0 18px}

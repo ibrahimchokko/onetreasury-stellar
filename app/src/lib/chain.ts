@@ -49,6 +49,11 @@ export async function clockSkew(): Promise<number> {
   return skew;
 }
 
+/** Current time by the network's clock (unix seconds). */
+export function networkNow(): number {
+  return Date.now() / 1000 + (skew ?? 0);
+}
+
 export async function loadSnapshot(contractId: string): Promise<Snapshot> {
   const c = client(contractId);
   const [owner, total, bc, sc, pc, ms] = await Promise.all([
