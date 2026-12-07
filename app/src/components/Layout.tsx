@@ -6,7 +6,7 @@ import { short } from "../lib/format";
 
 const NAV: [string, string][] = [
   ["/", "Home"], ["/businesses", "Businesses"], ["/move", "Move"], ["/payout", "Pay out"],
-  ["/streams", "Streams"], ["/approvals", "Approvals"], ["/activity", "Activity"],
+  ["/streams", "Streams"], ["/reserves", "Reserves"], ["/approvals", "Approvals"], ["/activity", "Activity"],
   ["/team", "Team"], ["/cash", "Cash in/out"], ["/settings", "Settings"],
 ];
 

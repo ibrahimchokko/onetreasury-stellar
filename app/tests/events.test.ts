@@ -25,3 +25,9 @@ test("payout, stream, withdraw, cancel, proposal", () => {
 test("unknown events are skipped", () => {
   expect(parseEvent({ ...base, topic: ["something"], value: [] })).toBeNull();
 });
+test("invest and divest move cash in and out of the vault", () => {
+  const i = parseEvent({ ...base, topic: ["invest", 2], value: [500n, 30n] })!;
+  expect([i.kind, i.businesses, i.effect, i.amount, i.ref]).toEqual(["invest", [2], { 2: -500n }, 500n, 30]);
+  const d = parseEvent({ ...base, topic: ["divest", 2], value: [30n, 510n] })!;
+  expect([d.kind, d.effect, d.amount]).toEqual(["divest", { 2: 510n }, 510n]);
+});

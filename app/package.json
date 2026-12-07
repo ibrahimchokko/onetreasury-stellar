@@ -9,7 +9,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p .",
     "test:testnet": "TESTNET=1 vitest run tests/testnet.test.ts",
-    "bindings": "stellar contract bindings typescript --wasm ../target/wasm32v1-none/release/onetreasury.wasm --output-dir .bindings --overwrite && cp .bindings/src/index.ts src/contract/index.ts"
+    "bindings": "stellar contract bindings typescript --wasm ../target/wasm32v1-none/release/onetreasury.wasm --output-dir .bindings/ot --overwrite && node scripts/copy-bindings.mjs"
   },
   "dependencies": {
     "@stellar/freighter-api": "^6.0.1",

@@ -1,7 +1,7 @@
 import { rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { NETWORK } from "../config";
 
-export type Kind = "deposit" | "move" | "payout" | "stream" | "withdraw" | "cancel" | "proposal";
+export type Kind = "deposit" | "move" | "payout" | "stream" | "withdraw" | "cancel" | "proposal" | "invest" | "divest";
 export interface Activity {
   id: string;
   kind: Kind;
@@ -39,6 +39,11 @@ export function parseEvent(e: Raw): Activity | null {
     case "cancel": return { ...base, kind: "cancel", businesses: [], amount: b(v[0]), effect: {}, ref: n(t[0]) };
     case "proposal": { const biz = n(v[0]);
       return { ...base, kind: "proposal", businesses: [biz], amount: b(v[2]), effect: {}, counterparty: String(v[1]), ref: n(t[0]) }; }
+    // Cash effect only: invested money still belongs to the business, held as vault shares.
+    case "invest": { const biz = n(t[0]); const amt = b(v[0]);
+      return { ...base, kind: "invest", businesses: [biz], amount: amt, effect: { [biz]: -amt }, ref: Number(b(v[1])) }; }
+    case "divest": { const biz = n(t[0]); const amt = b(v[1]);
+      return { ...base, kind: "divest", businesses: [biz], amount: amt, effect: { [biz]: amt }, ref: Number(b(v[0])) }; }
     default: return null;
   }
 }

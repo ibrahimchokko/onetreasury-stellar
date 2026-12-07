@@ -9,7 +9,7 @@ export const NETWORK = {
 export const DEFAULT_CONTRACT_ID =
   import.meta.env.VITE_CONTRACT_ID ?? "CCALRZ5BNZBHHUEKDAM2B4LLZHY7T3JRTQMABFSMQ44A662ZG4OAAUBT";
 /** Installed contract code, used to create new treasuries. */
-export const WASM_HASH = "0751ac95e9be63a69b8f06bba4babe524859956846faf846b0090505dbfd9774";
+export const WASM_HASH = "041eb54d7374e7c3f8c8735118316c96209bf331f0bfc5f4ee2d48c8fefe4b0a";
 /** Native XLM Stellar Asset Contract on testnet. */
 export const XLM_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 

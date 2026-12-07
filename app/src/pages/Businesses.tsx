@@ -68,7 +68,7 @@ export function BusinessDetail() {
     <Page title={b.name} sub={<>Business #{id} · <Link to="/businesses">All businesses</Link></>}
       actions={<button onClick={statement} disabled={!activity?.some(a => a.businesses.includes(id))}>Download statement (CSV)</button>}>
       <div className="stats">
-        <div className="stat in"><span>Balance</span><b>{xlm(b.balance)}</b></div>
+        <div className="stat in"><span>Cash</span><b>{xlm(b.balance)}</b>{(snap.reserves[id]?.value ?? 0n) > 0n && <Link className="small" to="/reserves">+ {xlm(snap.reserves[id].value)} invested</Link>}</div>
         <div className="stat yel"><span>Daily payout cap</span><b>{b.daily_payout_cap > 0n ? xlm(b.daily_payout_cap) : "None"}</b></div>
         <div className="stat out"><span>Paid out today</span><b>{xlm(b.paid_today)}</b></div>
       </div>

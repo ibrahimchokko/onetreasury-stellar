@@ -8,6 +8,7 @@ import { BusinessDetail, BusinessList } from "./pages/Businesses";
 import Move from "./pages/Move";
 import Payout from "./pages/Payout";
 import Streams from "./pages/Streams";
+import Reserves from "./pages/Reserves";
 import Approvals from "./pages/Approvals";
 import Activity from "./pages/Activity";
 import Team from "./pages/Team";
@@ -28,6 +29,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="move" element={<Move />} />
             <Route path="payout" element={<Payout />} />
             <Route path="streams" element={<Streams />} />
+            <Route path="reserves" element={<Reserves />} />
             <Route path="approvals" element={<Approvals />} />
             <Route path="activity" element={<Activity />} />
             <Route path="team" element={<Team />} />
