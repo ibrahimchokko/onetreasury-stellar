@@ -54,7 +54,11 @@ export const Errors = {
   13: {message:"AlreadyApproved"},
   14: {message:"NotEnoughApprovals"},
   15: {message:"AlreadyExecuted"},
-  16: {message:"InvalidConfig"}
+  16: {message:"InvalidConfig"},
+  17: {message:"NoVault"},
+  18: {message:"VaultAssetMismatch"},
+  19: {message:"NoReservePolicy"},
+  20: {message:"VaultInUse"}
 }
 
 
@@ -107,6 +111,20 @@ export interface Membership {
 }
 
 
+
+
+
+
+/**
+ * A business's invested position.
+ */
+export interface Position {
+  shares: i128;
+  /**
+ * Current value in the treasury's asset, priced by the vault.
+ */
+value: i128;
+}
 
 
 
@@ -268,6 +286,60 @@ export interface Client {
    */
   withdraw_stream: ({id}: {id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
 
+  /**
+   * Construct and simulate a sweep transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Anyone (e.g. a keeper bot) may sweep cash above the business's reserve into the
+   * vault. It only follows the owner's policy, so it can't move money anywhere else.
+   * Returns the amount invested.
+   */
+  sweep: ({business}: {business: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a vault transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  vault: (options?: MethodOptions) => Promise<AssembledTransaction<Option<string>>>
+
+  /**
+   * Construct and simulate a divest transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Owner redeems `shares` (0 = all) back to the business's cash. Returns amount received.
+   */
+  divest: ({business, shares}: {business: u32, shares: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a invest transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Owner moves `amount` of a business's cash into the vault. Returns shares minted.
+   */
+  invest: ({business, amount}: {business: u32, amount: i128}, options?: MethodOptions) => Promise<AssembledTransaction<Result<i128>>>
+
+  /**
+   * Construct and simulate a reserve transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   */
+  reserve: ({business}: {business: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Option<i128>>>
+
+  /**
+   * Construct and simulate a position transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * A business's vault shares and their current value.
+   */
+  position: ({business}: {business: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Position>>
+
+  /**
+   * Construct and simulate a set_vault transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Connect a DeFindex vault that holds the same asset as this treasury.
+   */
+  set_vault: ({vault}: {vault: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a clear_vault transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Disconnect the vault. Only allowed once nothing is invested.
+   */
+  clear_vault: (options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
+  /**
+   * Construct and simulate a set_reserve transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * How much a business always keeps liquid. `None` turns automatic sweeping off.
+   */
+  set_reserve: ({business, keep_liquid}: {business: u32, keep_liquid: Option<i128>}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
+
 }
 export class Client extends ContractClient {
   static async deploy<T = Client>(
@@ -288,7 +360,7 @@ export class Client extends ContractClient {
     super(
       new ContractSpec([ "AAAAAgAAAAAAAAAAAAAABFJvbGUAAAACAAAAAAAAAD9TZWVzIG9uZSBidXNpbmVzcyBhbmQgbWF5IHNoYXJlIGl0cyBkZXRhaWxzLiBDYW5ub3QgbW92ZSBtb25leS4AAAAAB01hbmFnZXIAAAAAAAAAACBSZWFkLW9ubHkgYWNyb3NzIGV2ZXJ5IGJ1c2luZXNzLgAAAApBY2NvdW50YW50AAA=",
         "AAAABQAAAAAAAAAAAAAABE1vdmUAAAABAAAABG1vdmUAAAADAAAAAAAAAARmcm9tAAAABAAAAAEAAAAAAAAAAnRvAAAAAAAEAAAAAQAAAAAAAAAGYW1vdW50AAAAAAALAAAAAAAAAAE=",
-        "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",
+        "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",
@@ -328,7 +400,19 @@ export class Client extends ContractClient {
         "AAAAAAAAAAAAAAAOcHJvcG9zYWxfY291bnQAAAAAAAAAAAABAAAABA==",
         "AAAAAAAAADFUaGUgb3duZXIgcHJvcG9zZXMgYSBwYXlvdXQgdGhhdCBuZWVkcyBhcHByb3ZhbHMuAAAAAAAADnByb3Bvc2VfcGF5b3V0AAAAAAADAAAAAAAAAAhidXNpbmVzcwAAAAQAAAAAAAAAAnRvAAAAAAATAAAAAAAAAAZhbW91bnQAAAAAAAsAAAABAAAD6QAAAAQAAAfQAAAABUVycm9yAAAA",
         "AAAAAAAAAAAAAAAOc2V0X3BheW91dF9jYXAAAAAAAAIAAAAAAAAACGJ1c2luZXNzAAAABAAAAAAAAAADY2FwAAAAAAsAAAABAAAD6QAAAAIAAAfQAAAABUVycm9yAAAA",
-        "AAAAAAAAAAAAAAAPd2l0aGRyYXdfc3RyZWFtAAAAAAEAAAAAAAAAAmlkAAAAAAAEAAAAAQAAA+kAAAALAAAH0AAAAAVFcnJvcgAAAA==" ]),
+        "AAAAAAAAAAAAAAAPd2l0aGRyYXdfc3RyZWFtAAAAAAEAAAAAAAAAAmlkAAAAAAAEAAAAAQAAA+kAAAALAAAH0AAAAAVFcnJvcgAAAA==",
+        "AAAAAQAAAB9BIGJ1c2luZXNzJ3MgaW52ZXN0ZWQgcG9zaXRpb24uAAAAAAAAAAAIUG9zaXRpb24AAAACAAAAAAAAAAZzaGFyZXMAAAAAAAsAAAA7Q3VycmVudCB2YWx1ZSBpbiB0aGUgdHJlYXN1cnkncyBhc3NldCwgcHJpY2VkIGJ5IHRoZSB2YXVsdC4AAAAABXZhbHVlAAAAAAAACw==",
+        "AAAABQAAAAAAAAAAAAAACERpdmVzdGVkAAAAAQAAAAZkaXZlc3QAAAAAAAMAAAAAAAAACGJ1c2luZXNzAAAABAAAAAEAAAAAAAAABnNoYXJlcwAAAAAACwAAAAAAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAB",
+        "AAAABQAAAAAAAAAAAAAACEludmVzdGVkAAAAAQAAAAZpbnZlc3QAAAAAAAMAAAAAAAAACGJ1c2luZXNzAAAABAAAAAEAAAAAAAAABmFtb3VudAAAAAAACwAAAAAAAAAAAAAABnNoYXJlcwAAAAAACwAAAAAAAAAB",
+        "AAAAAAAAAL1BbnlvbmUgKGUuZy4gYSBrZWVwZXIgYm90KSBtYXkgc3dlZXAgY2FzaCBhYm92ZSB0aGUgYnVzaW5lc3MncyByZXNlcnZlIGludG8gdGhlCnZhdWx0LiBJdCBvbmx5IGZvbGxvd3MgdGhlIG93bmVyJ3MgcG9saWN5LCBzbyBpdCBjYW4ndCBtb3ZlIG1vbmV5IGFueXdoZXJlIGVsc2UuClJldHVybnMgdGhlIGFtb3VudCBpbnZlc3RlZC4AAAAAAAAFc3dlZXAAAAAAAAABAAAAAAAAAAhidXNpbmVzcwAAAAQAAAABAAAD6QAAAAsAAAfQAAAABUVycm9yAAAA",
+        "AAAAAAAAAAAAAAAFdmF1bHQAAAAAAAAAAAAAAQAAA+gAAAAT",
+        "AAAAAAAAAFZPd25lciByZWRlZW1zIGBzaGFyZXNgICgwID0gYWxsKSBiYWNrIHRvIHRoZSBidXNpbmVzcydzIGNhc2guIFJldHVybnMgYW1vdW50IHJlY2VpdmVkLgAAAAAABmRpdmVzdAAAAAAAAgAAAAAAAAAIYnVzaW5lc3MAAAAEAAAAAAAAAAZzaGFyZXMAAAAAAAsAAAABAAAD6QAAAAsAAAfQAAAABUVycm9yAAAA",
+        "AAAAAAAAAFBPd25lciBtb3ZlcyBgYW1vdW50YCBvZiBhIGJ1c2luZXNzJ3MgY2FzaCBpbnRvIHRoZSB2YXVsdC4gUmV0dXJucyBzaGFyZXMgbWludGVkLgAAAAZpbnZlc3QAAAAAAAIAAAAAAAAACGJ1c2luZXNzAAAABAAAAAAAAAAGYW1vdW50AAAAAAALAAAAAQAAA+kAAAALAAAH0AAAAAVFcnJvcgAAAA==",
+        "AAAAAAAAAAAAAAAHcmVzZXJ2ZQAAAAABAAAAAAAAAAhidXNpbmVzcwAAAAQAAAABAAAD6AAAAAs=",
+        "AAAAAAAAADJBIGJ1c2luZXNzJ3MgdmF1bHQgc2hhcmVzIGFuZCB0aGVpciBjdXJyZW50IHZhbHVlLgAAAAAACHBvc2l0aW9uAAAAAQAAAAAAAAAIYnVzaW5lc3MAAAAEAAAAAQAAB9AAAAAIUG9zaXRpb24=",
+        "AAAAAAAAAERDb25uZWN0IGEgRGVGaW5kZXggdmF1bHQgdGhhdCBob2xkcyB0aGUgc2FtZSBhc3NldCBhcyB0aGlzIHRyZWFzdXJ5LgAAAAlzZXRfdmF1bHQAAAAAAAABAAAAAAAAAAV2YXVsdAAAAAAAABMAAAABAAAD6QAAAAIAAAfQAAAABUVycm9yAAAA",
+        "AAAAAAAAADxEaXNjb25uZWN0IHRoZSB2YXVsdC4gT25seSBhbGxvd2VkIG9uY2Ugbm90aGluZyBpcyBpbnZlc3RlZC4AAAALY2xlYXJfdmF1bHQAAAAAAAAAAAEAAAPpAAAAAgAAB9AAAAAFRXJyb3IAAAA=",
+        "AAAAAAAAAE1Ib3cgbXVjaCBhIGJ1c2luZXNzIGFsd2F5cyBrZWVwcyBsaXF1aWQuIGBOb25lYCB0dXJucyBhdXRvbWF0aWMgc3dlZXBpbmcgb2ZmLgAAAAAAAAtzZXRfcmVzZXJ2ZQAAAAACAAAAAAAAAAhidXNpbmVzcwAAAAQAAAAAAAAAC2tlZXBfbGlxdWlkAAAAA+gAAAALAAAAAQAAA+kAAAACAAAH0AAAAAVFcnJvcgAAAA==" ]),
       options
     )
   }
@@ -361,6 +445,15 @@ export class Client extends ContractClient {
         proposal_count: this.txFromJSON<u32>,
         propose_payout: this.txFromJSON<Result<u32>>,
         set_payout_cap: this.txFromJSON<Result<void>>,
-        withdraw_stream: this.txFromJSON<Result<i128>>
+        withdraw_stream: this.txFromJSON<Result<i128>>,
+        sweep: this.txFromJSON<Result<i128>>,
+        vault: this.txFromJSON<Option<string>>,
+        divest: this.txFromJSON<Result<i128>>,
+        invest: this.txFromJSON<Result<i128>>,
+        reserve: this.txFromJSON<Option<i128>>,
+        position: this.txFromJSON<Position>,
+        set_vault: this.txFromJSON<Result<void>>,
+        clear_vault: this.txFromJSON<Result<void>>,
+        set_reserve: this.txFromJSON<Result<void>>
   }
 }

@@ -6,7 +6,7 @@ import type { Activity as A } from "../lib/events";
 import { toCsv, download } from "../lib/csv";
 import { fromStroops } from "../lib/format";
 
-const KINDS: (A["kind"] | "all")[] = ["all", "deposit", "payout", "move", "stream", "withdraw", "cancel", "proposal"];
+const KINDS: (A["kind"] | "all")[] = ["all", "deposit", "payout", "move", "stream", "withdraw", "cancel", "proposal", "invest", "divest"];
 
 export default function Activity() {
   const { activity, snap, refreshActivity } = useApp();

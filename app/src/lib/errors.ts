@@ -15,6 +15,10 @@ const MESSAGES: Record<number, string> = {
   14: "Not enough approvals yet.",
   15: "This payout has already been sent.",
   16: "Those multi-sig settings are not valid.",
+  17: "No yield vault is connected yet. The owner can connect one on the Reserves page.",
+  18: "That vault holds a different asset from this treasury.",
+  19: "Set a keep-liquid amount for this business before sweeping.",
+  20: "Money is still invested in the current vault. Withdraw it all first.",
 };
 
 /** Turn SDK / RPC / wallet errors into a sentence a person can act on. */

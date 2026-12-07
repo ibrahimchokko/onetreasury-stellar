@@ -1,4 +1,4 @@
-import { Client, type Business, type Stream, type Proposal, type MultiSig, type Membership } from "../contract";
+import { Client, type Business, type Stream, type Proposal, type MultiSig, type Membership, type Position } from "../contract";
 import { NETWORK, WASM_HASH, XLM_SAC } from "../config";
 import type { Signer } from "./wallet";
 import { friendlyError } from "./errors";
@@ -13,7 +13,39 @@ export interface Snapshot {
   streams: (Stream & { id: number; withdrawable: bigint })[];
   proposals: (Proposal & { id: number })[];
   multisig: MultiSig | null;
+  /** Connected DeFindex vault, or null. */
+  vault: string | null;
+  /** False for treasuries created before reserves existed (older contract code). */
+  reservesSupported: boolean;
+  /** Per business: keep-liquid policy and invested position. */
+  reserves: Reserve[];
   loadedAt: number;
+}
+
+export interface Reserve {
+  keepLiquid: bigint | null;
+  shares: bigint;
+  /** Current value of the shares in XLM stroops, priced by the vault. */
+  value: bigint;
+}
+
+/** Cash plus invested value across all businesses. */
+export function netWorth(s: Pick<Snapshot, "total" | "reserves">): bigint {
+  return s.reserves.reduce((t, r) => t + r.value, s.total);
+}
+
+async function loadReserves(c: Client, n: number): Promise<Pick<Snapshot, "vault" | "reservesSupported" | "reserves">> {
+  const none = Array.from({ length: n }, () => ({ keepLiquid: null, shares: 0n, value: 0n }));
+  let vault: string | null;
+  try { vault = (val<string | undefined>(await c.vault())) ?? null; }
+  catch { return { vault: null, reservesSupported: false, reserves: none }; }
+  const reserves = await Promise.all(none.map(async (_, business) => {
+    const [k, p] = await Promise.all([c.reserve({ business }), c.position({ business })]);
+    const keep = val<bigint | undefined>(k);
+    const pos = val<Position>(p);
+    return { keepLiquid: keep === undefined || keep === null ? null : BigInt(keep), shares: BigInt(pos.shares), value: BigInt(pos.value) };
+  }));
+  return { vault, reservesSupported: true, reserves };
 }
 
 export function client(contractId: string, publicKey?: string, signTransaction?: Signer) {
@@ -61,11 +93,12 @@ export async function loadSnapshot(contractId: string): Promise<Snapshot> {
   ]);
   const nb = val<number>(bc), ns = val<number>(sc), np = val<number>(pc);
   const range = (n: number) => Array.from({ length: n }, (_, i) => i);
-  const [businesses, streams, withdrawable, proposals] = await Promise.all([
+  const [businesses, streams, withdrawable, proposals, res] = await Promise.all([
     Promise.all(range(nb).map(async id => val<Business>(await c.business({ id })))),
     Promise.all(range(ns).map(async id => val<Stream>(await c.stream({ id })))),
     Promise.all(range(ns).map(async id => val<bigint>(await c.withdrawable({ id })))),
     Promise.all(range(np).map(async id => val<Proposal>(await c.proposal({ id })))),
+    loadReserves(c, nb),
   ]);
   return {
     contractId,
@@ -75,6 +108,7 @@ export async function loadSnapshot(contractId: string): Promise<Snapshot> {
     streams: streams.map((s, id) => ({ ...s, id, withdrawable: BigInt(withdrawable[id]) })),
     proposals: proposals.map((p, id) => ({ ...p, id })),
     multisig: (val<MultiSig | undefined>(ms)) ?? null,
+    ...res,
     loadedAt: Date.now(),
   };
 }

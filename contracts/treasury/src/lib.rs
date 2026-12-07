@@ -35,6 +35,10 @@ pub enum Error {
     NotEnoughApprovals = 14,
     AlreadyExecuted = 15,
     InvalidConfig = 16,
+    NoVault = 17,
+    VaultAssetMismatch = 18,
+    NoReservePolicy = 19,
+    VaultInUse = 20,
 }
 
 #[contracttype]
@@ -81,6 +85,13 @@ enum Key {
     MultiSig,
     ProposalCount,
     Proposal(u32),
+    /// DeFindex vault used for idle cash.
+    Vault,
+    /// Vault shares held by the treasury, in total and per business.
+    TotalShares,
+    Shares(u32),
+    /// Amount a business keeps liquid; anything above can be swept into the vault.
+    Reserve(u32),
 }
 
 /// Payouts above `limit` need `threshold` approvals from `approvers`.
@@ -215,6 +226,11 @@ fn positive(amount: i128) -> Result<(), Error> {
 fn do_payout(env: &Env, business: u32, to: Address, amount: i128) -> Result<(), Error> {
     positive(amount)?;
     let mut b = load_business(env, business)?;
+    if b.balance < amount && reserves::shares_of(env, business) > 0 {
+        // Not enough cash on hand: pull this business's money back from the vault first.
+        reserves::divest_all(env, business)?;
+        b = load_business(env, business)?;
+    }
     if b.balance < amount {
         return Err(Error::InsufficientFunds);
     }
@@ -627,5 +643,12 @@ impl OneTreasury {
     }
 }
 
+mod reserves;
+pub use reserves::Position;
+
+#[cfg(test)]
+mod mock_vault;
 #[cfg(test)]
 mod test;
+#[cfg(test)]
+mod test_reserves;
